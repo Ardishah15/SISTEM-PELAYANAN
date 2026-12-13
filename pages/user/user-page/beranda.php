@@ -98,7 +98,18 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
     <link rel="stylesheet" href="<?= $base ?>assets/css/beranda.css" />
     <script>
       document.documentElement.classList.add("js");
+
+      /* Layar loading hanya tampil sekali per sesi browser.
+         Kalau sudah pernah tampil, langsung disembunyikan. */
+      try {
+        if (sessionStorage.getItem("maritimhub-loading") === "1") {
+          document.documentElement.classList.add("lewati-loading");
+        }
+      } catch (e) {}
     </script>
+    <style>
+      .lewati-loading .loading { display: none !important; }
+    </style>
   </head>
   <body>
     <!-- LOADING: logo Perhubungan, hilang otomatis saat halaman siap -->
@@ -507,7 +518,36 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
       </div>
     </dialog>
 
-    <script src="<?= $base ?>assets/beranda/script.js?V=6"></script>
+    <!-- Script halaman (sama dengan yang dipakai halaman antrean: assets/js/user.js).
+         Kalau gagal dimuat, kelas "js" dilepas supaya isi halaman tetap tampil. -->
+    <script
+      src="<?= $base ?>assets/js/user.js?V=6"
+      onerror="document.documentElement.classList.remove('js')"
+    ></script>
+
+    <!-- LOADING: pasti tertutup maksimal 1,5 detik, walau script atau gambar lambat -->
+    <script>
+      (function () {
+        var loading = document.getElementById("loading");
+        if (!loading) return;
+
+        try { sessionStorage.setItem("maritimhub-loading", "1"); } catch (e) {}
+
+        var sudah = false;
+        function tutup() {
+          if (sudah) return;
+          sudah = true;
+          loading.classList.add("selesai");
+          setTimeout(function () {
+            if (loading.parentNode) loading.parentNode.removeChild(loading);
+          }, 700);
+        }
+
+        setTimeout(tutup, 1500);
+        if (document.readyState === "complete") setTimeout(tutup, 600);
+        else window.addEventListener("load", function () { setTimeout(tutup, 600); });
+      })();
+    </script>
 
     <!-- CEK STATUS: mencari nomor ke database lewat beranda.php?cek=...
          Memakai form yang sama; handler lama di script.js (data contoh) dilepas. -->
