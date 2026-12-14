@@ -1,16 +1,6 @@
 <?php
-/* =========================================================
-   FORM ANTREAN ONLINE KSOP KELAS III TANJUNG WANGI
-   Terhubung dengan database dashboard
-   ========================================================= */
 
 date_default_timezone_set('Asia/Jakarta');
-
-/* =========================================================
-   KONEKSI DATABASE DAN SESI
-   File ini ada di pages/user/user-page/, jadi bisa dibuka langsung
-   maupun lewat index.php?page=antrean-online.
-   ========================================================= */
 
 require_once __DIR__ . '/../../../assets/config/koneksi.php';
 
@@ -645,7 +635,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
                     <path d="M8 12l3 3 5-5"/>
                 </svg>
 
-                Nomor antrean berhasil diambil. Simpan atau cetak tiket ini.
+                Nomor antrian berhasil diambil. Simpan atau cetak tiket ini.
 
             </div>
 
@@ -667,7 +657,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
                     >
 
                     <div>
-                        <small>TIKET ANTREAN</small>
+                        <small>TIKET ANTRIAN</small>
                         <b>KSOP Kelas III Tanjung Wangi</b>
                     </div>
 
@@ -724,7 +714,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
 
             <div class="tiket-potongan">
 
-                <small>NOMOR ANTREAN</small>
+                <small>NOMOR ANTRIAN</small>
 
                 <div
                     class="nomor"
@@ -785,7 +775,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
                 href="<?= e($urlForm) ?>"
                 class="btn btn-teks"
             >
-                Ambil antrean lain
+                Ambil antrian lain
             </a>
 
         </div>
@@ -808,12 +798,12 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
 
         <div class="judul">
 
-            <span class="label">ANTREAN ONLINE</span>
+            <span class="label">ANTRIAN ONLINE</span>
 
-            <h1>Ambil nomor antrean</h1>
+            <h1>Ambil nomor antrian</h1>
 
             <p>
-                Isi data di bawah. Nomor antrean langsung keluar
+                Isi data di bawah. Nomor antrian langsung keluar
                 setelah form dikirim.
             </p>
 
@@ -822,7 +812,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
         <div class="info-antrean">
 
             <div>
-                <small>Antrean untuk</small>
+                <small>Antrian untuk</small>
                 <b><?= tgl_indo($hariLayanan) ?></b>
             </div>
 
@@ -850,7 +840,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
 
             <p class="info-tutup">
                 Layanan hari ini sudah tutup (jam layanan 08.00 - 14.00 WIB,
-                Senin sampai Jumat), jadi nomor antrean kamu berlaku
+                Senin sampai Jumat), jadi nomor antrian kamu berlaku
                 untuk hari kerja berikutnya.
             </p>
 
@@ -1047,7 +1037,7 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
                     <path d="M13 5v2M13 11v2M13 17v2"/>
                 </svg>
 
-                <span>Ambil nomor antrean</span>
+                <span>Ambil nomor antrian</span>
 
             </button>
 

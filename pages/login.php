@@ -1,9 +1,4 @@
 <?php
-// ==========================================================
-// File: pages/login.php
-// Fungsi: halaman login admin.
-// Username dan password dicek ke tabel "admin" di database.
-// ==========================================================
 require_once __DIR__ . '/../assets/config/koneksi.php';
 require_once __DIR__ . '/../assets/component/fungsi.php';
 
@@ -50,22 +45,22 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <div class="lcard">
         <div class="brand">
             <span class="logo"><?= ikon('anchor') ?></span>
-            <div class="brand-t"><b>Dashboard Pelayanan</b><small>KSOP Kelas III Tanjung Wangi</small></div>
+            <div class="brand-t"><b>Dashboard Pelayanan</b><small>Kantor Kesyahbandaran dan Otoritas Pelabuhan Kelas III Tanjung Wangi</small></div>
         </div>
 
         <form method="post" id="lf">
             <div class="fld">
                 <label for="l-user">Username</label>
-                <input id="l-user" name="username" autocomplete="username" placeholder="admin" value="<?= e(ambil_post('username')) ?>" required>
+                <input id="l-user" name="username" autocomplete="username" placeholder="Masukkan username anda" value="<?= e(ambil_post('username')) ?>" required>
             </div>
             <div class="fld">
                 <label for="l-pass">Kata sandi</label>
-                <input id="l-pass" name="password" type="password" autocomplete="current-password" placeholder="Kata sandi" required>
+                <input id="l-pass" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi anda" required>
             </div>
             <div id="lerr" role="alert"><?= e($error) ?></div>
             <button class="btn" type="submit">Masuk</button>
         </form>
-        <p class="hint">Akun awal: admin / admin123</p>
+        
     </div>
 </div>
 <script src="assets/js/login.js"></script>

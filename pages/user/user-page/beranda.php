@@ -99,10 +99,15 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
     <script>
       document.documentElement.classList.add("js");
 
-      /* Layar loading hanya tampil sekali per sesi browser.
-         Kalau sudah pernah tampil, langsung disembunyikan. */
+      /* Layar loading tampil saat pertama dibuka DAN saat halaman di-refresh.
+         Kalau halaman dibuka lagi lewat link/navigasi biasa (bukan refresh)
+         dan sudah pernah tampil di sesi ini, langsung disembunyikan. */
       try {
-        if (sessionStorage.getItem("maritimhub-loading") === "1") {
+        var navigasi = performance.getEntriesByType("navigation")[0];
+        var refresh = navigasi ? navigasi.type === "reload"
+          : (performance.navigation && performance.navigation.type === 1);
+
+        if (sessionStorage.getItem("maritimhub-loading") === "1" && !refresh) {
           document.documentElement.classList.add("lewati-loading");
         }
       } catch (e) {}
@@ -187,7 +192,7 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
           Wangi
         </h1>
         <p>
-          Ambil nomor antrean secara online dan siapkan persyaratan layanan sebelum datang ke kantor.
+          Ambil nomor antrian secara online dan siapkan persyaratan layanan sebelum datang ke kantor.
         </p>
 
         <div class="hero-aksi">
@@ -198,7 +203,7 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
               <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
               <path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" />
             </svg>
-            Ambil Antrean
+            Ambil Antrian
           </a>
         </div>
       </div>
@@ -282,8 +287,8 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
             <span class="alur-no">2</span>
           </div>
           <div class="alur-teks">
-            <h3>Ambil antrean</h3>
-            <p>Isi data singkat dan dapatkan nomor antrean.</p>
+            <h3>Ambil antrian</h3>
+            <p>Isi data singkat dan dapatkan nomor antrian.</p>
           </div>
         </div>
 
