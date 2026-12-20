@@ -14,75 +14,16 @@ include_once __DIR__ . '/../../../assets/component/fungsi.php';
       pencarian, filter status, atau tombol "Lihat semua".
    ========================================================= */
 
-function nomor_antrean_harian($koneksi, $tanggal = '')
-{
-    $hari = ($tanggal != '') ? date('Y-m-d', strtotime($tanggal)) : date('Y-m-d');
-
-    $hasil = mysqli_query($koneksi, "
-        SELECT MAX(CAST(Nomor_Antrian AS UNSIGNED)) AS terakhir
-        FROM pendaftaran
-        WHERE tanggal = '$hari'
-        AND Nomor_Antrian IS NOT NULL
-        AND Nomor_Antrian != ''
-    ");
-
-    $baris = $hasil ? mysqli_fetch_assoc($hasil) : array();
-
-    return str_pad((int)($baris['terakhir'] ?? 0) + 1, 4, '0', STR_PAD_LEFT);
-}
-
-function pastikan_kolom_keterangan($koneksi)
-{
-    static $sudah = false;
-    if ($sudah) return;
-    $sudah = true;
-
-    $kolom_perlu = array(
-        'keterangan'    => 'VARCHAR(50) NULL DEFAULT NULL',
-        'alamat'        => 'VARCHAR(255) NULL DEFAULT NULL',
-        'tanggal_lahir' => 'DATE NULL DEFAULT NULL'
-    );
-
-    foreach ($kolom_perlu as $nama_kolom => $definisi) {
-        $ada = mysqli_query($koneksi, "SHOW COLUMNS FROM pendaftaran LIKE '$nama_kolom'");
-
-        if ($ada && mysqli_num_rows($ada) == 0) {
-            mysqli_query($koneksi, "ALTER TABLE pendaftaran ADD COLUMN $nama_kolom $definisi");
-        }
-    }
-}
-
 function tolak_lewat_waktu($koneksi)
 {
     try {
-        pastikan_kolom_keterangan($koneksi);
-
+        /* Nomor antrean sudah dibuat saat antrean diambil, jadi cukup ubah statusnya */
         mysqli_query($koneksi, "
-            UPDATE pendaftaran
-            SET status = 'Ditolak', keterangan = 'Lewat waktu'
-            WHERE status = 'Menunggu Verifikasi'
-            AND tanggal < CURDATE()
+            UPDATE antrean
+            SET status_verifikasi = 'ditolak', keterangan = 'Lewat waktu'
+            WHERE status_verifikasi = 'menunggu'
+            AND tanggal_antre < CURDATE()
         ");
-
-        /* Yang lewat waktu tetap punya nomor antrean (urut per tanggalnya) */
-        $tanpa_nomor = mysqli_query($koneksi, "
-            SELECT id, tanggal
-            FROM pendaftaran
-            WHERE keterangan = 'Lewat waktu'
-            AND (Nomor_Antrian IS NULL OR Nomor_Antrian = '')
-            ORDER BY tanggal, id
-        ");
-
-        if ($tanpa_nomor) {
-            while ($b = mysqli_fetch_assoc($tanpa_nomor)) {
-                $no = nomor_antrean_harian($koneksi, $b['tanggal']);
-                mysqli_query($koneksi, "
-                    UPDATE pendaftaran
-                    SET Nomor_Antrian = '$no'
-                    WHERE id = " . (int)$b['id']
-                );
-            }
-        }
     } catch (Throwable $e) {
         // Halaman tetap berjalan jika pembaruan otomatis gagal.
     }
@@ -101,10 +42,6 @@ $nama_bulan = array(
 
 define('PER_HALAMAN_PENDAFTARAN', 10);
 
-function buat_nomor_antrean($koneksi, $tanggal)
-{
-    return nomor_antrean_harian($koneksi, $tanggal);
-}
 
 /* =========================================================
    BAGIAN 1: MEMPROSES FORM (UBAH / HAPUS)
@@ -131,11 +68,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $status = ambil_post('status');
 
         $lama = ambil_satu($koneksi, "
-            SELECT nama, status, tanggal, Nomor_Antrian,
-                   (tanggal = CURDATE()) AS hari_ini,
-                   (tanggal > CURDATE()) AS belum_waktunya
-            FROM pendaftaran
-            WHERE id=$id
+            SELECT a.nama AS nama,
+                   CASE a.status_verifikasi
+                       WHEN 'disetujui' THEN 'Disetujui'
+                       WHEN 'ditolak' THEN 'Ditolak'
+                       ELSE 'Menunggu Verifikasi'
+                   END AS status,
+                   a.tanggal_antre AS tanggal,
+                   (a.tanggal_antre = CURDATE()) AS hari_ini,
+                   (a.tanggal_antre > CURDATE()) AS belum_waktunya
+            FROM antrean a
+            WHERE a.id_antrean=$id
         ");
 
         if (!$lama) {
@@ -155,36 +98,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             /* Nama juga hanya boleh diubah pada tanggal pendaftarannya */
             set_pesan('Data pendaftaran tanggal ' . tgl($lama['tanggal']) . ' hanya bisa diubah pada hari itu.', 'err');
         } else {
-            /* Tanggal tidak bisa diubah: selalu pakai tanggal yang tersimpan */
-            $tanggal = $lama['tanggal'];
+            /* Tanggal dan nomor antrean tidak bisa diubah (nomor sudah dibuat saat antrean diambil) */
+            $status_db = ($status == 'Disetujui') ? 'disetujui' : 'ditolak';
+            $set_verifikasi = '';
 
-            $set_nomor = '';
-
-            if (
-                in_array($status, array('Disetujui', 'Ditolak'))
-                && empty($lama['Nomor_Antrian'])
-            ) {
-                $set_nomor = ", Nomor_Antrian='" . buat_nomor_antrean($koneksi, $tanggal) . "'";
+            /* Status berubah: catat siapa yang memverifikasi dan kapan */
+            if ($status != $lama['status']) {
+                $id_verifikator = (int)(isset($admin_login['id_admin']) ? $admin_login['id_admin'] : (isset($admin_login['id']) ? $admin_login['id'] : 0));
+                $set_verifikasi = ", keterangan=NULL, tanggal_verifikasi=NOW(), id_admin_verifikator="
+                                . ($id_verifikator > 0 ? $id_verifikator : 'NULL');
             }
-
-            $set_keterangan = ($status != $lama['status']) ? ", keterangan=NULL" : "";
 
             mysqli_query($koneksi, "
-                UPDATE pendaftaran SET
+                UPDATE antrean SET
                     nama='$nama',
-                    status='$status'
-                    $set_nomor
-                    $set_keterangan
-                WHERE id=$id
+                    status_verifikasi='$status_db'
+                    $set_verifikasi
+                WHERE id_antrean=$id
             ");
-
-            if ($status != $lama['status'] && $status == 'Disetujui') {
-                catat_aktivitas($koneksi, 'check', 'Pendaftaran ' . $nama . ' disetujui');
-            } elseif ($status != $lama['status'] && $status == 'Ditolak') {
-                catat_aktivitas($koneksi, 'x', 'Pendaftaran ' . $nama . ' ditolak');
-            } else {
-                catat_aktivitas($koneksi, 'edit', 'Pendaftaran diperbarui: ' . $nama);
-            }
 
             $_SESSION['baris_ubah'] = $id;
             set_pesan('Data pendaftaran berhasil diperbarui.');
@@ -193,11 +124,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
     /* HAPUS DATA */
     if ($aksi == 'hapus' && $id > 0) {
-        $data = ambil_satu($koneksi, "SELECT nama FROM pendaftaran WHERE id=$id");
+        $data = ambil_satu($koneksi, "SELECT nama FROM antrean WHERE id_antrean=$id");
 
         if ($data) {
-            mysqli_query($koneksi, "DELETE FROM pendaftaran WHERE id=$id");
-            catat_aktivitas($koneksi, 'trash', 'Pendaftaran dihapus: ' . $data['nama']);
+            mysqli_query($koneksi, "DELETE FROM antrean WHERE id_antrean=$id");
             set_pesan('Pendaftaran berhasil dihapus.');
         }
     }
@@ -236,27 +166,38 @@ $kondisi = "1=1";
 
 if ($q != '') {
     $kondisi .= " AND (
-        nama LIKE '%$q%'
-        OR Jenis_Layanan LIKE '%$q%'
-        OR Nomor_Antrian LIKE '%$q%'
-        OR email LIKE '%$q%'
-        OR telepon LIKE '%$q%'
-        OR status LIKE '%$q%'
+        a.nama LIKE '%$q%'
+        OR l.nama_layanan LIKE '%$q%'
+        OR a.nomor_antrian LIKE '%$q%'
+        OR a.no_telepon LIKE '%$q%'
+        OR (CASE a.status_verifikasi
+                WHEN 'disetujui' THEN 'Disetujui'
+                WHEN 'ditolak' THEN 'Ditolak'
+                ELSE 'Menunggu Verifikasi'
+            END) LIKE '%$q%'
     )";
 }
 
 if ($status != '') {
-    $kondisi .= " AND status = '$status'";
+    $peta_status = array(
+        'Menunggu Verifikasi' => 'menunggu',
+        'Disetujui'           => 'disetujui',
+        'Ditolak'             => 'ditolak'
+    );
+
+    $kondisi .= isset($peta_status[$status])
+        ? " AND a.status_verifikasi = '" . $peta_status[$status] . "'"
+        : " AND 1=0";
 }
 
 if ($bulan != '') {
-    $kondisi .= " AND tanggal >= '$bulan-01'
-                  AND tanggal < DATE_ADD('$bulan-01', INTERVAL 1 MONTH)";
+    $kondisi .= " AND a.tanggal_antre >= '$bulan-01'
+                  AND a.tanggal_antre < DATE_ADD('$bulan-01', INTERVAL 1 MONTH)";
 }
 
 /* Tampilan bawaan: hanya pendaftaran hari ini */
 if ($mode_hari_ini) {
-    $kondisi .= " AND tanggal = CURDATE()";
+    $kondisi .= " AND a.tanggal_antre = CURDATE()";
 }
 
 /* =========================================================
@@ -265,7 +206,8 @@ if ($mode_hari_ini) {
 
 $total = hitung($koneksi, "
     SELECT COUNT(*) AS jumlah
-    FROM pendaftaran
+    FROM antrean a
+    JOIN layanan l ON l.id_layanan = a.id_layanan
     WHERE $kondisi
 ");
 
@@ -273,19 +215,28 @@ $halaman = halaman_sekarang($total, PER_HALAMAN_PENDAFTARAN);
 $mulai = ($halaman - 1) * PER_HALAMAN_PENDAFTARAN;
 
 $data = ambil_semua($koneksi, "
-    SELECT p.*,
-        (p.tanggal = CURDATE()) AS boleh_proses,
-        (p.tanggal > CURDATE()) AS belum_waktunya,
-        EXISTS (
-            SELECT 1 FROM antrean a
-            WHERE a.nomor = p.Nomor_Antrian
-            AND a.tanggal = p.tanggal
-            AND a.nama = p.nama
-            AND a.status IN ('Dipanggil', 'Selesai')
-        ) AS sudah_dipanggil
-    FROM pendaftaran p
+    SELECT
+        a.id_antrean AS id,
+        a.nama AS nama,
+        l.nama_layanan AS Jenis_Layanan,
+        a.nomor_antrian AS Nomor_Antrian,
+        a.tanggal_antre AS tanggal,
+        a.tanggal_lahir AS tanggal_lahir,
+        a.alamat AS alamat,
+        a.no_telepon AS telepon,
+        CASE a.status_verifikasi
+            WHEN 'disetujui' THEN 'Disetujui'
+            WHEN 'ditolak' THEN 'Ditolak'
+            ELSE 'Menunggu Verifikasi'
+        END AS status,
+        a.keterangan AS keterangan,
+        (a.tanggal_antre = CURDATE()) AS boleh_proses,
+        (a.tanggal_antre > CURDATE()) AS belum_waktunya,
+        (a.status IN ('dipanggil', 'selesai')) AS sudah_dipanggil
+    FROM antrean a
+    JOIN layanan l ON l.id_layanan = a.id_layanan
     WHERE $kondisi
-    ORDER BY p.tanggal DESC, p.id DESC
+    ORDER BY a.tanggal_antre DESC, a.id_antrean DESC
     LIMIT $mulai, " . PER_HALAMAN_PENDAFTARAN
 );
 

@@ -36,12 +36,12 @@ function grafik_ambil_bulanan($koneksi, $tahun)
     }
 
     $baris = ambil_semua($koneksi, "
-        SELECT MONTH(tanggal) AS bln, status, COUNT(*) AS jml
-        FROM pendaftaran
-        WHERE YEAR(tanggal) = $tahun
-          AND MONTH(tanggal) BETWEEN 7 AND 12
-          AND status IN ('Disetujui', 'Ditolak')
-        GROUP BY MONTH(tanggal), status
+        SELECT MONTH(tanggal_antre) AS bln, status_verifikasi AS status, COUNT(*) AS jml
+        FROM antrean
+        WHERE YEAR(tanggal_antre) = $tahun
+          AND MONTH(tanggal_antre) BETWEEN 7 AND 12
+          AND status_verifikasi IN ('disetujui', 'ditolak')
+        GROUP BY MONTH(tanggal_antre), status_verifikasi
     ");
 
     foreach ($baris as $r) {
@@ -49,7 +49,7 @@ function grafik_ambil_bulanan($koneksi, $tahun)
         if (!isset($hasil[$bln])) {
             continue;
         }
-        $kunci = ($r['status'] == 'Disetujui') ? 'disetujui' : 'ditolak';
+        $kunci = ($r['status'] == 'disetujui') ? 'disetujui' : 'ditolak';
         $hasil[$bln][$kunci] = (int)$r['jml'];
     }
     return $hasil;
@@ -66,19 +66,19 @@ function grafik_ambil_status($koneksi, $dari, $sampai)
     $hasil = array('disetujui' => 0, 'ditolak' => 0, 'menunggu' => 0, 'total' => 0);
 
     $baris = ambil_semua($koneksi, "
-        SELECT status, COUNT(*) AS jml
-        FROM pendaftaran
+        SELECT status_verifikasi AS status, COUNT(*) AS jml
+        FROM antrean
         WHERE $k
-        GROUP BY status
+        GROUP BY status_verifikasi
     ");
 
     foreach ($baris as $r) {
         $jml = (int)$r['jml'];
-        if ($r['status'] == 'Disetujui') {
+        if ($r['status'] == 'disetujui') {
             $hasil['disetujui'] += $jml;
-        } elseif ($r['status'] == 'Ditolak') {
+        } elseif ($r['status'] == 'ditolak') {
             $hasil['ditolak'] += $jml;
-        } elseif ($r['status'] == 'Menunggu Verifikasi') {
+        } elseif ($r['status'] == 'menunggu') {
             $hasil['menunggu'] += $jml;
         } else {
             continue;

@@ -17,14 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // cari admin dengan username tersebut
     $admin = ambil_satu($koneksi, "SELECT * FROM admin WHERE username = '$username'");
 
-    if (!$admin || !password_verify($password, $admin['password'])) {
+    if (!$admin || !password_verify($password, $admin['password_hash'])) {
         $error = 'Username atau kata sandi salah.';
-    } elseif ($admin['status'] != 'Aktif') {
+    } elseif ((int)$admin['aktif'] !== 1) {
         $error = 'Akun ini nonaktif. Hubungi admin lain.';
     } else {
         // login berhasil: simpan id admin di session
         session_regenerate_id(true);
-        $_SESSION['admin_id'] = $admin['id'];
+        $_SESSION['admin_id'] = $admin['id_admin'];
         pindah('index.php?page=dashboard');
     }
 }

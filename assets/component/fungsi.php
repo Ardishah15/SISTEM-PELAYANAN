@@ -68,7 +68,17 @@ function cek_login($koneksi)
         exit;
     }
     $id = (int)$_SESSION['admin_id'];
-    $admin = ambil_satu($koneksi, "SELECT * FROM admin WHERE id = $id AND status = 'Aktif'");
+    // db_ksop_baru: kunci id_admin, penanda aktif = 1.
+    // Alias id, peran, status, email dibuat supaya halaman lain tetap bisa memakai nama lama.
+    $admin = ambil_satu($koneksi, "
+        SELECT *,
+               id_admin AS id,
+               CASE role WHEN 'super_admin' THEN 'Super Admin' ELSE 'Operator' END AS peran,
+               'Aktif' AS status,
+               '' AS email
+        FROM admin
+        WHERE id_admin = $id AND aktif = 1
+    ");
     if (!$admin) {
         // akun sudah dihapus / dinonaktifkan
         session_destroy();
@@ -138,7 +148,11 @@ function catat_aktivitas($koneksi, $ikon, $teks)
 {
     $ikon = bersih($koneksi, $ikon);
     $teks = bersih($koneksi, $teks);
-    mysqli_query($koneksi, "INSERT INTO aktivitas (ikon, teks, waktu) VALUES ('$ikon', '$teks', NOW())");
+    // Tabel aktivitas tidak ada di db_ksop_baru, jadi kegagalan diabaikan
+    try {
+        mysqli_query($koneksi, "INSERT INTO aktivitas (ikon, teks, waktu) VALUES ('$ikon', '$teks', NOW())");
+    } catch (Throwable $e) {
+    }
 }
 
 // ---------- 7. Nomor otomatis ----------
@@ -168,24 +182,16 @@ function nomor_permohonan($koneksi)
 function rekap_antrian_bulan_lalu($koneksi)
 {
     $bulan = date('Y-m');
-    mysqli_query($koneksi, "UPDATE antrean SET status = 'Selesai' WHERE status = 'Dipanggil' AND DATE_FORMAT(tanggal, '%Y-%m') < '$bulan'");
+    mysqli_query($koneksi, "UPDATE antrean SET status = 'selesai' WHERE status = 'dipanggil' AND DATE_FORMAT(tanggal_antre, '%Y-%m') < '$bulan'");
 }
 
 // Nomor antrian: 4 digit tanpa huruf (0001, 0002, 0003, ...).
-// Nomor terus berlanjut selama 1 bulan. Kalau bulan berganti, mulai lagi dari 0001.
-function nomor_antrean($koneksi)
+// Nomor mulai lagi dari 0001 setiap ganti hari (berdasarkan kolom urutan).
+function nomor_antrean($koneksi, $tanggal = '')
 {
-    $bulan = date('Y-m');
-    $baris = ambil_semua($koneksi, "SELECT nomor FROM antrean WHERE DATE_FORMAT(tanggal, '%Y-%m') = '$bulan'");
-
-    $terbesar = 0;
-    foreach ($baris as $b) {
-        $angka = (int)preg_replace('/\D/', '', $b['nomor']);   // ambil angkanya saja
-        if ($angka > $terbesar) {
-            $terbesar = $angka;
-        }
-    }
-    return str_pad($terbesar + 1, 4, '0', STR_PAD_LEFT);
+    $hari = ($tanggal != '') ? date('Y-m-d', strtotime($tanggal)) : date('Y-m-d');
+    $baris = ambil_satu($koneksi, "SELECT COALESCE(MAX(urutan), 0) AS terbesar FROM antrean WHERE tanggal_antre = '$hari'");
+    return str_pad((int)$baris['terbesar'] + 1, 4, '0', STR_PAD_LEFT);
 }
 
 // ---------- 8. Statistik untuk laporan ----------
@@ -195,10 +201,10 @@ function kondisi_tanggal($koneksi, $dari, $sampai)
 {
     $kondisi = "1=1";
     if ($dari != '') {
-        $kondisi .= " AND tanggal >= '" . bersih($koneksi, $dari) . "'";
+        $kondisi .= " AND tanggal_antre >= '" . bersih($koneksi, $dari) . "'";
     }
     if ($sampai != '') {
-        $kondisi .= " AND tanggal <= '" . bersih($koneksi, $sampai) . "'";
+        $kondisi .= " AND tanggal_antre <= '" . bersih($koneksi, $sampai) . "'";
     }
     return $kondisi;
 }
@@ -212,25 +218,25 @@ function hitung_statistik($koneksi, $dari, $sampai)
     // Total pendaftaran
     $hasil['pend'] = hitung(
         $koneksi,
-        "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE $k"
+        "SELECT COUNT(*) AS jumlah FROM antrean WHERE $k"
     );
 
     // Pendaftaran disetujui
     $hasil['ok'] = hitung(
         $koneksi,
-        "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE $k AND status = 'Disetujui'"
+        "SELECT COUNT(*) AS jumlah FROM antrean WHERE $k AND status_verifikasi = 'disetujui'"
     );
 
     // Pendaftaran ditolak
     $hasil['no'] = hitung(
         $koneksi,
-        "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE $k AND status = 'Ditolak'"
+        "SELECT COUNT(*) AS jumlah FROM antrean WHERE $k AND status_verifikasi = 'ditolak'"
     );
 
     // Antrean selesai
     $hasil['ant'] = hitung(
         $koneksi,
-        "SELECT COUNT(*) AS jumlah FROM antrean WHERE $k AND status = 'Selesai'"
+        "SELECT COUNT(*) AS jumlah FROM antrean WHERE $k AND status = 'selesai'"
     );
 
     // Dipertahankan untuk kompatibilitas kolom arsip laporan lama

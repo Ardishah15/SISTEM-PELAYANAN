@@ -25,11 +25,12 @@ if (isset($_GET['cek'])) {
         /* Nomor mulai 0001 lagi tiap hari, jadi hanya cek antrean hari ini
            (atau hari layanan berikutnya). Nomor dari tanggal yang sudah lewat tidak dihitung. */
         $q = mysqli_prepare($koneksi, "
-            SELECT *
-            FROM pendaftaran
-            WHERE Nomor_Antrian = ?
-            AND tanggal >= CURDATE()
-            ORDER BY tanggal ASC, id DESC
+            SELECT a.nomor_antrian, a.status_verifikasi, a.keterangan, a.tanggal_antre, l.nama_layanan
+            FROM antrean a
+            JOIN layanan l ON l.id_layanan = a.id_layanan
+            WHERE a.nomor_antrian = ?
+            AND a.tanggal_antre >= CURDATE()
+            ORDER BY a.tanggal_antre ASC, a.id_antrean DESC
             LIMIT 1
         ");
         mysqli_stmt_bind_param($q, 's', $nomor);
@@ -41,19 +42,17 @@ if (isset($_GET['cek'])) {
             exit;
         }
 
-        $peta = array(
-            'Menunggu Verifikasi' => 'menunggu',
-            'Disetujui'           => 'disetujui',
-            'Ditolak'             => 'ditolak'
-        );
+        $status_cek = in_array($r['status_verifikasi'], array('menunggu', 'disetujui', 'ditolak'), true)
+            ? $r['status_verifikasi']
+            : 'menunggu';
 
-        $t = strtotime($r['tanggal']);
+        $t = strtotime($r['tanggal_antre']);
 
         echo json_encode(array(
             'ada'        => true,
-            'nomor'      => $r['Nomor_Antrian'],
-            'layanan'    => $r['Jenis_Layanan'],
-            'status'     => isset($peta[$r['status']]) ? $peta[$r['status']] : 'menunggu',
+            'nomor'      => $r['nomor_antrian'],
+            'layanan'    => $r['nama_layanan'],
+            'status'     => $status_cek,
             'keterangan' => isset($r['keterangan']) ? $r['keterangan'] : '',
             'tanggal'    => date('j', $t) . ' ' . $nama_bulan[(int)date('n', $t)] . ' ' . date('Y', $t)
         ), JSON_UNESCAPED_UNICODE);

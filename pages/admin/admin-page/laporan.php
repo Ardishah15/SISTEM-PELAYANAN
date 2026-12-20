@@ -67,12 +67,12 @@ $where = "1=1";
 
 // Filter bulan
 if ($bulan > 0) {
-    $where .= " AND MONTH(tanggal) = $bulan";
+    $where .= " AND MONTH(a.tanggal_antre) = $bulan";
 }
 
 // Filter tahun
 if ($tahun > 0) {
-    $where .= " AND YEAR(tanggal) = $tahun";
+    $where .= " AND YEAR(a.tanggal_antre) = $tahun";
 }
 
 // Filter pencarian
@@ -81,9 +81,9 @@ if ($cari !== '') {
     $cari_sql = mysqli_real_escape_string($koneksi, $cari);
 
     $where .= " AND (
-        Nomor_Antrian LIKE '%$cari_sql%'
-        OR nama LIKE '%$cari_sql%'
-        OR Jenis_Layanan LIKE '%$cari_sql%'
+        a.nomor_antrian LIKE '%$cari_sql%'
+        OR a.nama LIKE '%$cari_sql%'
+        OR l.nama_layanan LIKE '%$cari_sql%'
     )";
 }
 
@@ -96,14 +96,15 @@ if (isset($_GET['unduh']) && $_GET['unduh'] === 'csv') {
     $data_csv = ambil_semua(
         $koneksi,
         "SELECT
-            id,
-            Nomor_Antrian,
-            nama,
-            Jenis_Layanan,
-            tanggal
-         FROM pendaftaran
+            a.id_antrean AS id,
+            a.nomor_antrian AS Nomor_Antrian,
+            a.nama AS nama,
+            l.nama_layanan AS Jenis_Layanan,
+            a.tanggal_antre AS tanggal
+         FROM antrean a
+         JOIN layanan l ON l.id_layanan = a.id_layanan
          WHERE $where
-         ORDER BY tanggal DESC, id DESC"
+         ORDER BY a.tanggal_antre DESC, a.id_antrean DESC"
     );
 
     $nama_file = 'laporan-pendaftaran.csv';
@@ -154,7 +155,8 @@ if (isset($_GET['unduh']) && $_GET['unduh'] === 'csv') {
 $query_total = mysqli_query(
     $koneksi,
     "SELECT COUNT(*) AS total
-     FROM pendaftaran
+     FROM antrean a
+     JOIN layanan l ON l.id_layanan = a.id_layanan
      WHERE $where"
 );
 
@@ -191,14 +193,15 @@ $mulai = ($halaman - 1) * $batas;
 $data_antrean = ambil_semua(
     $koneksi,
     "SELECT
-        id,
-        Nomor_Antrian,
-        nama,
-        Jenis_Layanan,
-        tanggal
-     FROM pendaftaran
+        a.id_antrean AS id,
+        a.nomor_antrian AS Nomor_Antrian,
+        a.nama AS nama,
+        l.nama_layanan AS Jenis_Layanan,
+        a.tanggal_antre AS tanggal
+     FROM antrean a
+     JOIN layanan l ON l.id_layanan = a.id_layanan
      WHERE $where
-     ORDER BY tanggal DESC, id DESC
+     ORDER BY a.tanggal_antre DESC, a.id_antrean DESC
      LIMIT $mulai, $batas"
 );
 
@@ -468,9 +471,15 @@ include __DIR__ . '/../../../assets/component/header.php';
 
                 <?php } ?>
 
-                <!-- NOMOR HALAMAN -->
+                <!-- NOMOR HALAMAN (maksimal 5, bergeser mengikuti halaman aktif) -->
 
-                <?php for ($i = 1; $i <= $total_halaman; $i++) { ?>
+                <?php
+                $awal_hal  = max(1, $halaman - 2);
+                $akhir_hal = min($total_halaman, $awal_hal + 4);
+                $awal_hal  = max(1, $akhir_hal - 4);
+                ?>
+
+                <?php for ($i = $awal_hal; $i <= $akhir_hal; $i++) { ?>
 
                     <a
                         href="<?= e(link_halaman_laporan($i)) ?>"

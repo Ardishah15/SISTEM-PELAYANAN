@@ -20,8 +20,8 @@ $daftar_menu = array(
 
 // angka kecil (badge) di samping menu = data yang perlu ditindaklanjuti
 $badge = array();
-$badge['pendaftaran'] = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE status = 'Menunggu Verifikasi'");
-$badge['antrean']     = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'Menunggu'");
+$badge['pendaftaran'] = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status_verifikasi = 'menunggu'");
+$badge['antrean']     = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'menunggu'");
 
 // huruf awal nama untuk lingkaran avatar (contoh: Admin -> AK)
 $nama_admin = $admin_login['nama'] ?? 'Admin';

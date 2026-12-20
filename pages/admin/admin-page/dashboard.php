@@ -17,10 +17,10 @@ $nama_bulan = array('Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Jul
 
 $bulan_ini = date('Y-m');   // dipakai untuk batas grafik
 
-$jumlah_total     = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM pendaftaran");
-$jumlah_menunggu  = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE status = 'Menunggu Verifikasi'");
-$jumlah_disetujui = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE status = 'Disetujui'");
-$jumlah_ditolak   = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM pendaftaran WHERE status = 'Ditolak'");
+$jumlah_total     = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean");
+$jumlah_menunggu  = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status_verifikasi = 'menunggu'");
+$jumlah_disetujui = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status_verifikasi = 'disetujui'");
+$jumlah_ditolak   = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status_verifikasi = 'ditolak'");
 
 // persen untuk garis di bawah kartu (dibandingkan dengan total pendaftaran)
 function persen_kartu($nilai, $total)
@@ -39,10 +39,10 @@ $kartu = array(
 );
 
 // ANTRIAN HARI INI
-$sedang_dilayani = ambil_satu($koneksi, "SELECT nomor FROM antrean WHERE status = 'Dipanggil' AND tanggal = CURDATE() ORDER BY id DESC LIMIT 1");
+$sedang_dilayani = ambil_satu($koneksi, "SELECT nomor_antrian AS nomor FROM antrean WHERE status = 'dipanggil' AND tanggal_antre = CURDATE() ORDER BY id_antrean DESC LIMIT 1");
 $nomor_berjalan  = $sedang_dilayani ? $sedang_dilayani['nomor'] : '';
-$sisa_antrian    = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'Menunggu' AND tanggal = CURDATE()");
-$selesai_hari    = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'Selesai' AND tanggal = CURDATE()");
+$sisa_antrian    = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'menunggu' AND tanggal_antre = CURDATE()");
+$selesai_hari    = hitung($koneksi, "SELECT COUNT(*) AS jumlah FROM antrean WHERE status = 'selesai' AND tanggal_antre = CURDATE()");
 
 // Grafik batang: Juli sampai bulan berjalan
 $tahun_sekarang = (int)date('Y');
@@ -60,17 +60,17 @@ for ($t = strtotime($tahun_mulai . '-07-01'); date('Y-m', $t) <= $bulan_ini; $t 
 
 $baris_grafik = ambil_semua(
     $koneksi,
-    "SELECT DATE_FORMAT(tanggal, '%Y-%m') AS ym, status, COUNT(*) AS jml
-     FROM pendaftaran
-     WHERE tanggal >= '$tahun_mulai-07-01'
-       AND status IN ('Disetujui', 'Ditolak')
-     GROUP BY ym, status"
+    "SELECT DATE_FORMAT(tanggal_antre, '%Y-%m') AS ym, status_verifikasi AS status, COUNT(*) AS jml
+     FROM antrean
+     WHERE tanggal_antre >= '$tahun_mulai-07-01'
+       AND status_verifikasi IN ('disetujui', 'ditolak')
+     GROUP BY ym, status_verifikasi"
 );
 foreach ($baris_grafik as $r) {
     if (!isset($data_bulan[$r['ym']])) {
         continue;
     }
-    $kunci = ($r['status'] == 'Disetujui') ? 'disetujui' : 'ditolak';
+    $kunci = ($r['status'] == 'disetujui') ? 'disetujui' : 'ditolak';
     $data_bulan[$r['ym']][$kunci] = (int)$r['jml'];
 }
 
@@ -419,6 +419,7 @@ include __DIR__ . '/../../../assets/component/header.php';
         height: 100%;
         display: flex;
         justify-content: center;
+        padding: 0 10px;   /* jarak antar bulan tetap renggang */
     }
 
     .db-batang-wrap {
@@ -426,7 +427,7 @@ include __DIR__ . '/../../../assets/component/header.php';
         display: flex;
         align-items: flex-end;
         justify-content: center;
-        gap: 14px;
+        gap: 2px;   /* jarak 2 batang dalam 1 bulan dibuat rapat */
     }
 
     .db-batang {
@@ -527,7 +528,7 @@ include __DIR__ . '/../../../assets/component/header.php';
     }
 
     @media (max-width: 700px) {
-        .db-batang-wrap { gap: 4px; }
+        .db-batang-wrap { gap: 2px; }
         .db-batang { width: 11px; }
         .db-x span { font-size: 10.5px; }
         .db-batang em { font-size: 11px; }

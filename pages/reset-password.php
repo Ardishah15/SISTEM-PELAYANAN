@@ -39,16 +39,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $ditemukan = false;
 
-        // Cari di tabel admin, lalu di tabel user (operator)
-        foreach (['admin', 'user'] as $tabel) {
-            $stmt = $koneksi->prepare("SELECT id FROM {$tabel} WHERE username = ? LIMIT 1");
+        // Cari di tabel admin (db_ksop_baru)
+        foreach (['admin'] as $tabel) {
+            $stmt = $koneksi->prepare("SELECT id_admin AS id FROM {$tabel} WHERE username = ? LIMIT 1");
             $stmt->bind_param('s', $username);
             $stmt->execute();
             $akun = $stmt->get_result()->fetch_assoc();
             $stmt->close();
 
             if ($akun) {
-                $update = $koneksi->prepare("UPDATE {$tabel} SET password = ? WHERE id = ?");
+                $update = $koneksi->prepare("UPDATE {$tabel} SET password_hash = ? WHERE id_admin = ?");
                 $update->bind_param('si', $hash, $akun['id']);
                 $update->execute();
                 $update->close();

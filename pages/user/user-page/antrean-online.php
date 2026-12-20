@@ -51,20 +51,28 @@ $NAMA_BULAN = [
     'November', 'Desember'
 ];
 
-/* Daftar layanan */
-$layanan = [
-    1 => 'Masa Layar',
-    2 => 'Sign On/Off',
-    3 => 'Perpanjang',
-    4 => 'Buku Baru'
-];
+/* Daftar layanan diambil dari tabel layanan */
+$layanan = [];
 
-/* Ikon berdasarkan ID layanan */
+$qLayanan = mysqli_query(
+    $koneksi,
+    "SELECT id_layanan, nama_layanan
+     FROM layanan
+     ORDER BY urutan_tampil, id_layanan"
+);
+
+while ($barisLayanan = mysqli_fetch_assoc($qLayanan)) {
+    $layanan[(int) $barisLayanan['id_layanan']] = $barisLayanan['nama_layanan'];
+}
+
+/* Ikon berdasarkan ID layanan
+   1 = Pembuatan Buku Pelaut Baru, 2 = Permohonan Sijil On/Off,
+   3 = Pembuatan Masa Layar, 4 = Perpanjangan Buku Pelaut */
 $IKON = [
-    1 => '<path d="M3 12h18M12 3v18"/><circle cx="12" cy="12" r="8"/>',
+    1 => '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
     2 => '<path d="M12 3v18M3 12h18"/><path d="M7 7l10 10M17 7L7 17"/>',
-    3 => '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>',
-    4 => '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>'
+    3 => '<path d="M3 12h18M12 3v18"/><circle cx="12" cy="12" r="8"/>',
+    4 => '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>'
 ];
 
 /* =========================================================
@@ -105,30 +113,6 @@ function hari_layanan()
     return $t->format('Y-m-d');
 }
 
-/* =========================================================
-   MEMASTIKAN KOLOM DATABASE TERSEDIA
-   ========================================================= */
-
-function pastikan_kolom($koneksi, $tabel, $kolom, $definisi)
-{
-    $cek = mysqli_query(
-        $koneksi,
-        "SHOW COLUMNS FROM `$tabel` LIKE '$kolom'"
-    );
-
-    if (mysqli_num_rows($cek) === 0) {
-        mysqli_query(
-            $koneksi,
-            "ALTER TABLE `$tabel` ADD `$kolom` $definisi"
-        );
-    }
-}
-
-pastikan_kolom($koneksi, 'pendaftaran', 'alamat', 'VARCHAR(255) NULL');
-pastikan_kolom($koneksi, 'pendaftaran', 'tanggal_lahir', 'DATE NULL');
-
-pastikan_kolom($koneksi, 'antrean', 'alamat', 'VARCHAR(255) NULL');
-pastikan_kolom($koneksi, 'antrean', 'tanggal_lahir', 'DATE NULL');
 
 /* =========================================================
    PERSIAPAN FORM
@@ -233,16 +217,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                Nomor antrean dihitung PER TANGGAL ini: ganti hari = mulai 0001 lagi. */
             $tanggalDaftar = $hariLayanan;
 
-            /* Mengambil nomor antrean berikutnya untuk tanggal tersebut */
+            /* Mengambil urutan antrean berikutnya untuk tanggal tersebut */
             $q = mysqli_prepare(
                 $koneksi,
-                "SELECT COALESCE(
-                    MAX(CAST(Nomor_Antrian AS UNSIGNED)), 0
-                ) + 1 AS berikut
-                FROM pendaftaran
-                WHERE tanggal = ?
-                AND Nomor_Antrian IS NOT NULL
-                AND Nomor_Antrian != ''
+                "SELECT COALESCE(MAX(urutan), 0) + 1 AS berikut
+                FROM antrean
+                WHERE tanggal_antre = ?
                 FOR UPDATE"
             );
 
@@ -261,107 +241,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 STR_PAD_LEFT
             );
 
-            $namaLayanan = $layanan[$old['id_layanan']];
-
-            /* =================================================
-               SIMPAN KE TABEL PENDAFTARAN
-               ================================================= */
-
-            $q = mysqli_prepare(
-                $koneksi,
-                "INSERT INTO pendaftaran
-                (
-                    nama,
-                    Jenis_Layanan,
-                    email,
-                    telepon,
-                    tanggal,
-                    status,
-                    Nomor_Antrian
-                )
-                VALUES (?, ?, NULL, NULL, ?, 'Menunggu Verifikasi', ?)"
-            );
-
-            mysqli_stmt_bind_param(
-                $q,
-                'ssss',
-                $old['nama'],
-                $namaLayanan,
-                $tanggalDaftar,
-                $nomor
-            );
-
-            mysqli_stmt_execute($q);
-
-            $idPendaftaran = mysqli_insert_id($koneksi);
+            /* Kode unik 16 karakter untuk tiap antrean */
+            $kode = strtoupper(bin2hex(random_bytes(8)));
 
             /* =================================================
                SIMPAN KE TABEL ANTREAN
+               (satu baris = satu antrean = satu pendaftaran)
                ================================================= */
 
             $q = mysqli_prepare(
                 $koneksi,
                 "INSERT INTO antrean
                 (
-                    nomor,
+                    kode,
+                    nomor_antrian,
+                    urutan,
+                    tanggal_antre,
                     nama,
-                    layanan,
-                    tanggal,
-                    status
+                    tanggal_lahir,
+                    alamat,
+                    id_layanan,
+                    status,
+                    status_verifikasi
                 )
-                VALUES (?, ?, ?, ?, 'Menunggu')"
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'menunggu', 'menunggu')"
             );
 
             mysqli_stmt_bind_param(
                 $q,
-                'ssss',
+                'ssissssi',
+                $kode,
                 $nomor,
+                $urutan,
+                $tanggalDaftar,
                 $old['nama'],
-                $namaLayanan,
-                $tanggalDaftar
+                $old['tanggal_lahir'],
+                $old['alamat'],
+                $old['id_layanan']
             );
 
             mysqli_stmt_execute($q);
 
             $idAntrean = mysqli_insert_id($koneksi);
-
-            /* =================================================
-               SIMPAN DATA TAMBAHAN
-               ================================================= */
-
-            $q = mysqli_prepare(
-                $koneksi,
-                "UPDATE pendaftaran
-                SET alamat = ?, tanggal_lahir = ?
-                WHERE id = ?"
-            );
-
-            mysqli_stmt_bind_param(
-                $q,
-                'ssi',
-                $old['alamat'],
-                $old['tanggal_lahir'],
-                $idPendaftaran
-            );
-
-            mysqli_stmt_execute($q);
-
-            $q = mysqli_prepare(
-                $koneksi,
-                "UPDATE antrean
-                SET alamat = ?, tanggal_lahir = ?
-                WHERE id = ?"
-            );
-
-            mysqli_stmt_bind_param(
-                $q,
-                'ssi',
-                $old['alamat'],
-                $old['tanggal_lahir'],
-                $idAntrean
-            );
-
-            mysqli_stmt_execute($q);
 
             /* Simpan seluruh perubahan */
             mysqli_commit($koneksi);
@@ -408,12 +329,10 @@ if (isset($_GET['tiket'])) {
         $koneksi,
         "SELECT
             a.*,
-            a.nomor AS nomor_antrian,
-            a.layanan AS nama_layanan,
-            a.tanggal AS tanggal_antre,
-            a.id AS urutan
+            l.nama_layanan AS nama_layanan
         FROM antrean a
-        WHERE a.id = ?
+        JOIN layanan l ON l.id_layanan = a.id_layanan
+        WHERE a.id_antrean = ?
         LIMIT 1"
     );
 
@@ -428,18 +347,18 @@ if (isset($_GET['tiket'])) {
 
         $q = mysqli_prepare(
             $koneksi,
-            "SELECT COUNT(*) AS jumlah
+        "SELECT COUNT(*) AS jumlah
             FROM antrean
-            WHERE tanggal = ?
-            AND status = 'Menunggu'
-            AND id < ?"
+            WHERE tanggal_antre = ?
+            AND status = 'menunggu'
+            AND urutan < ?"
         );
 
         mysqli_stmt_bind_param(
             $q,
             'si',
             $tiket['tanggal_antre'],
-            $tiket['id']
+            $tiket['urutan']
         );
 
         mysqli_stmt_execute($q);
@@ -469,14 +388,14 @@ if (isset($_GET['tiket'])) {
 $q = mysqli_prepare(
     $koneksi,
     "SELECT
-        SUM(status = 'Menunggu') AS menunggu,
+        SUM(status = 'menunggu') AS menunggu,
         MAX(
             CASE
-                WHEN status = 'Dipanggil' THEN nomor
+                WHEN status = 'dipanggil' THEN nomor_antrian
             END
         ) AS dipanggil
     FROM antrean
-    WHERE tanggal = ?"
+    WHERE tanggal_antre = ?"
 );
 
 mysqli_stmt_bind_param(
@@ -699,6 +618,10 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
                     <?php elseif ($tiket['status'] === 'dipanggil'): ?>
 
                         Nomor kamu sedang dipanggil, silakan ke loket
+
+                    <?php elseif ($tiket['status'] === 'tidak_hadir'): ?>
+
+                        Nomor kamu terlewat karena tidak hadir saat dipanggil
 
                     <?php else: ?>
 
