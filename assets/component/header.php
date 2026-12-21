@@ -82,7 +82,6 @@ if (!is_array($css_tambahan)) {
     </aside>
 
     <div class="scrim" onclick="ubahSidebar()"></div>
-
     <div class="main" id="main">
 
         <!-- ============ TOPBAR ============ -->
