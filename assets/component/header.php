@@ -83,7 +83,6 @@ if (!is_array($css_tambahan)) {
 
     <div class="scrim" onclick="ubahSidebar()"></div>
     <div class="main" id="main">
-
         <!-- ============ TOPBAR ============ -->
         <header class="topbar">
             <button type="button" class="icon-btn" onclick="ubahSidebar()" aria-label="Buka atau tutup menu"><?= ikon('menu') ?></button>
