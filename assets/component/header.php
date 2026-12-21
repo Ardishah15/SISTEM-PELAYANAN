@@ -55,7 +55,6 @@ if (!is_array($css_tambahan)) {
 <body>
 
 <div class="app" id="app">
-
     <!-- ============ SIDEBAR ============ -->
     <aside class="sidebar">
         <svg class="sb-wave" viewBox="0 0 256 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C40 50 70 92 120 72 S210 50 256 74 V130 H0Z" fill="#fff" opacity=".06"/><path d="M0 92 C40 76 80 110 128 94 S216 78 256 96 V130 H0Z" fill="#fff" opacity=".07"/><path d="M0 112 C50 100 90 124 140 112 S220 102 256 114 V130 H0Z" fill="#fff" opacity=".08"/></svg>
