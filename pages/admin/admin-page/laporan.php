@@ -4,13 +4,13 @@ include_once __DIR__ . '/../../../assets/config/koneksi.php';
 include_once __DIR__ . '/../../../assets/component/fungsi.php';
 
 // ==========================================
-// LOGIN ADMIN
+// 1. LOGIN ADMIN
 // ==========================================
 
 $admin_login = cek_login($koneksi);
 
 // ==========================================
-// PENGATURAN HALAMAN
+// 2. PENGATURAN HALAMAN
 // ==========================================
 
 $judul_halaman = 'Laporan';
@@ -24,16 +24,10 @@ $css_tambahan = array(
 $js_tambahan = array('laporan.js');
 
 // ==========================================
-// 1. DAFTAR BULAN
+// 3. DAFTAR BULAN
 // ==========================================
 
 $daftar_bulan = array(
-    1 => 'Januari',
-    2 => 'Februari',
-    3 => 'Maret',
-    4 => 'April',
-    5 => 'Mei',
-    6 => 'Juni',
     7 => 'Juli',
     8 => 'Agustus',
     9 => 'September',
@@ -42,121 +36,216 @@ $daftar_bulan = array(
     12 => 'Desember'
 );
 
+
 // ==========================================
-// 2. FILTER BULAN, TAHUN, PENCARIAN
+// 4. FILTER
 // ==========================================
 
-$bulan = isset($_GET['bulan']) ? (int)$_GET['bulan'] : 0;
-$tahun = isset($_GET['tahun']) ? (int)$_GET['tahun'] : 0;
+$bulan = isset($_GET['bulan']) ? (int) $_GET['bulan'] : 0;
+$tahun = 2026;
 
-if ($bulan < 0 || $bulan > 12) {
+if ($bulan != 0 && !isset($daftar_bulan[$bulan])) {
     $bulan = 0;
-}
-
-if ($tahun < 0 || $tahun > 2100) {
-    $tahun = 0;
-}
+};
 
 $cari = trim($_GET['cari'] ?? '');
 
+$cari_sql = mysqli_real_escape_string($koneksi, $cari);
+
 // ==========================================
-// 3. KONDISI FILTER DATABASE
+// 5. KONDISI DATABASE
 // ==========================================
 
 $where = "1=1";
 
+// Hanya menampilkan hari Senin sampai Jumat
+$where .= " AND DAYOFWEEK(a.tanggal_antre) NOT IN (1, 7)";
+
+// Filter tahun
+$where .= " AND YEAR(a.tanggal_antre) = 2026";
+
 // Filter bulan
 if ($bulan > 0) {
     $where .= " AND MONTH(a.tanggal_antre) = $bulan";
-}
-
-// Filter tahun
-if ($tahun > 0) {
-    $where .= " AND YEAR(a.tanggal_antre) = $tahun";
-}
+};
 
 // Filter pencarian
-if ($cari !== '') {
-
-    $cari_sql = mysqli_real_escape_string($koneksi, $cari);
-
+if ($cari !== '') 
     $where .= " AND (
         a.nomor_antrian LIKE '%$cari_sql%'
         OR a.nama LIKE '%$cari_sql%'
         OR l.nama_layanan LIKE '%$cari_sql%'
     )";
-}
+
 
 // ==========================================
-// 4. UNDUH CSV
+// 6. EKSPOR EXCEL
 // ==========================================
 
-if (isset($_GET['unduh']) && $_GET['unduh'] === 'csv') {
+if (isset($_GET['unduh']) && $_GET['unduh'] === 'xls') {
 
-    $data_csv = ambil_semua(
+    $query_excel = mysqli_query(
         $koneksi,
         "SELECT
-            a.id_antrean AS id,
             a.nomor_antrian AS Nomor_Antrian,
             a.nama AS nama,
             l.nama_layanan AS Jenis_Layanan,
             a.tanggal_antre AS tanggal
          FROM antrean a
-         JOIN layanan l ON l.id_layanan = a.id_layanan
+         INNER JOIN layanan l
+            ON l.id_layanan = a.id_layanan
          WHERE $where
          ORDER BY a.tanggal_antre DESC, a.id_antrean DESC"
     );
 
-    $nama_file = 'laporan-pendaftaran.csv';
+    if (!$query_excel) {
+        die('Gagal mengambil data: ' . mysqli_error($koneksi));
+    }
 
-    header('Content-Type: text/csv; charset=utf-8');
+    function bersihkan_excel(string $nilai): string {
+        $nilai = (string) $nilai;
 
-    header(
-        'Content-Disposition: attachment; filename="' .
-        $nama_file . '"'
-    );
+        $nilai = preg_replace(
+            '/[\x00-\x08\x0B\x0C\x0E-\x1F]/',
+            '',
+            $nilai
+        );
 
-    $output = fopen('php://output', 'w');
+        return htmlspecialchars(
+            $nilai,
+            ENT_XML1 | ENT_QUOTES,
+            'UTF-8'
+        );
+    };
 
-    // UTF-8 BOM untuk Excel
-    fwrite($output, "\xEF\xBB\xBF");
+    // Bersihkan output sebelum mengirim file
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
 
-    fputcsv($output, array(
+    $nama_file = 'laporan-ksop-' . date('Ymd-His') . '.xls';
+
+    header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $nama_file . '"');
+    header('Cache-Control: no-store');
+
+    echo '<?xml version="1.0" encoding="UTF-8"?>';
+    echo '<?mso-application progid="Excel.Sheet"?>';
+
+    echo '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ';
+    echo 'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
+
+    // STYLE EXCEL
+    echo '<Styles>';
+
+    echo '<Style ss:ID="Judul">';
+    echo '<Font ss:Bold="1" ss:Size="14"/>';
+    echo '<Alignment ss:Horizontal="Center"/>';
+    echo '</Style>';
+
+    echo '<Style ss:ID="Header">';
+    echo '<Font ss:Bold="1" ss:Color="#FFFFFF"/>';
+    echo '<Interior ss:Color="#2563EB" ss:Pattern="Solid"/>';
+    echo '<Alignment ss:Horizontal="Center" ss:Vertical="Center"/>';
+    echo '</Style>';
+
+    echo '<Style ss:ID="Tengah">';
+    echo '<Alignment ss:Horizontal="Center"/>';
+    echo '</Style>';
+
+    echo '</Styles>';
+
+    // ISI WORKSHEET
+    echo '<Worksheet ss:Name="Laporan KSOP">';
+    echo '<Table>';
+
+    echo '<Column ss:Width="45"/>';
+    echo '<Column ss:Width="120"/>';
+    echo '<Column ss:Width="180"/>';
+    echo '<Column ss:Width="180"/>';
+    echo '<Column ss:Width="120"/>';
+
+    // JUDUL
+    echo '<Row ss:Height="30">';
+    echo '<Cell ss:MergeAcross="4" ss:StyleID="Judul">';
+    echo '<Data ss:Type="String">LAPORAN PENDAFTARAN KSOP KELAS III TANJUNG WANGI</Data>';
+    echo '</Cell>';
+    echo '</Row>';
+
+    // HEADER TABEL
+    echo '<Row ss:Height="25">';
+
+    $judul_kolom = array(
         'No',
         'Nomor Antrean',
         'Nama Pendaftar',
         'Jenis Layanan',
         'Tanggal Daftar'
-    ));
+    );
 
-    $no = 1;
-
-    foreach ($data_csv as $r) {
-
-        fputcsv($output, array(
-            $no++,
-            $r['Nomor_Antrian'] ?? '-',
-            $r['nama'] ?? '-',
-            $r['Jenis_Layanan'] ?? '-',
-            !empty($r['tanggal'])
-                ? tgl($r['tanggal'])
-                : '-'
-        ));
+    foreach ($judul_kolom as $judul) {
+        echo '<Cell ss:StyleID="Header">';
+        echo '<Data ss:Type="String">' . bersihkan_excel($judul) . '</Data>';
+        echo '</Cell>';
     }
 
-    fclose($output);
+    echo '</Row>';
+
+    // DATA EXCEL
+    $no_excel = 1;
+
+    while ($r = mysqli_fetch_assoc($query_excel)) {
+
+        $nomor = bersihkan_excel($r['Nomor_Antrian'] ?? '-');
+        $nama = bersihkan_excel($r['nama'] ?? '-');
+        $layanan = bersihkan_excel($r['Jenis_Layanan'] ?? '-');
+
+        $tanggal = !empty($r['tanggal'])
+            ? date('d-m-Y', strtotime($r['tanggal']))
+            : '-';
+
+        echo '<Row>';
+
+        echo '<Cell ss:StyleID="Tengah">';
+        echo '<Data ss:Type="Number">' . $no_excel++ . '</Data>';
+        echo '</Cell>';
+
+        echo '<Cell>';
+        echo '<Data ss:Type="String">' . $nomor . '</Data>';
+        echo '</Cell>';
+
+        echo '<Cell>';
+        echo '<Data ss:Type="String">' . $nama . '</Data>';
+        echo '</Cell>';
+
+        echo '<Cell>';
+        echo '<Data ss:Type="String">' . $layanan . '</Data>';
+        echo '</Cell>';
+
+        echo '<Cell ss:StyleID="Tengah">';
+        echo '<Data ss:Type="String">' . bersihkan_excel($tanggal) . '</Data>';
+        echo '</Cell>';
+
+        echo '</Row>';
+    }
+
+    echo '</Table>';
+    echo '</Worksheet>';
+    echo '</Workbook>';
+
     exit;
 }
 
 // ==========================================
-// 5. HITUNG TOTAL DATA
+// 7. HITUNG TOTAL DATA
 // ==========================================
 
 $query_total = mysqli_query(
     $koneksi,
     "SELECT COUNT(*) AS total
      FROM antrean a
-     JOIN layanan l ON l.id_layanan = a.id_layanan
+     INNER JOIN layanan l
+        ON l.id_layanan = a.id_layanan
      WHERE $where"
 );
 
@@ -165,20 +254,19 @@ if (!$query_total) {
 }
 
 $hasil_total = mysqli_fetch_assoc($query_total);
-
-$total_data = (int)($hasil_total['total'] ?? 0);
+$total_data = (int) ($hasil_total['total'] ?? 0);
 
 // ==========================================
-// 6. PAGINATION
+// 8. PAGINATION
 // ==========================================
 
 $batas = 10;
 
 $halaman = isset($_GET['hal'])
-    ? max(1, (int)$_GET['hal'])
+    ? max(1, (int) $_GET['hal'])
     : 1;
 
-$total_halaman = max(1, (int)ceil($total_data / $batas));
+$total_halaman = max(1, (int) ceil($total_data / $batas));
 
 if ($halaman > $total_halaman) {
     $halaman = $total_halaman;
@@ -187,7 +275,7 @@ if ($halaman > $total_halaman) {
 $mulai = ($halaman - 1) * $batas;
 
 // ==========================================
-// 7. AMBIL DATA PENDAFTARAN
+// 9. AMBIL DATA ANTREAN
 // ==========================================
 
 $data_antrean = ambil_semua(
@@ -199,22 +287,23 @@ $data_antrean = ambil_semua(
         l.nama_layanan AS Jenis_Layanan,
         a.tanggal_antre AS tanggal
      FROM antrean a
-     JOIN layanan l ON l.id_layanan = a.id_layanan
+     INNER JOIN layanan l
+        ON l.id_layanan = a.id_layanan
      WHERE $where
      ORDER BY a.tanggal_antre DESC, a.id_antrean DESC
      LIMIT $mulai, $batas"
 );
 
 // ==========================================
-// 8. FUNGSI LINK PAGINATION
+// 10. LINK PAGINATION
 // ==========================================
 
-function link_halaman_laporan($hal) {
+function link_halaman_laporan(int $hal): string {
 
     $parameter = array(
         'page' => 'laporan',
         'bulan' => $_GET['bulan'] ?? 0,
-        'tahun' => $_GET['tahun'] ?? 0,
+        'tahun' => 2026,
         'cari' => $_GET['cari'] ?? '',
         'hal' => $hal
     );
@@ -223,16 +312,14 @@ function link_halaman_laporan($hal) {
 }
 
 // ==========================================
-// 9. TAMPILKAN HEADER
+// 11. HEADER
 // ==========================================
 
 include __DIR__ . '/../../../assets/component/header.php';
 
 ?>
 
-<!-- ======================================
-     JUDUL LAPORAN
-====================================== -->
+<!-- JUDUL LAPORAN -->
 
 <div class="laporan-heading">
 
@@ -244,9 +331,7 @@ include __DIR__ . '/../../../assets/component/header.php';
 
 </div>
 
-<!-- ======================================
-     FILTER LAPORAN
-====================================== -->
+<!-- FILTER LAPORAN -->
 
 <section class="laporan-filter">
 
@@ -256,10 +341,7 @@ include __DIR__ . '/../../../assets/component/header.php';
 
         <!-- FILTER BULAN -->
 
-        <select
-            name="bulan"
-            onchange="this.form.submit()"
-        >
+        <select name="bulan" onchange="this.form.submit()">
 
             <option value="0" <?= $bulan == 0 ? 'selected' : '' ?>>
                 Semua Bulan
@@ -280,26 +362,8 @@ include __DIR__ . '/../../../assets/component/header.php';
 
         <!-- FILTER TAHUN -->
 
-        <select
-            name="tahun"
-            onchange="this.form.submit()"
-        >
-
-            <option value="0" <?= $tahun == 0 ? 'selected' : '' ?>>
-                Semua Tahun
-            </option>
-
-            <?php for ($y = 2024; $y <= 2030; $y++) { ?>
-
-                <option
-                    value="<?= $y ?>"
-                    <?= $tahun == $y ? 'selected' : '' ?>
-                >
-                    <?= $y ?>
-                </option>
-
-            <?php } ?>
-
+        <select name="tahun">
+            <option value="2026" selected>2026</option>
         </select>
 
         <!-- PENCARIAN -->
@@ -313,44 +377,37 @@ include __DIR__ . '/../../../assets/component/header.php';
 
         <!-- TOMBOL CARI -->
 
-        <button
-            type="submit"
-            class="btn-laporan"
-        >
+        <button type="submit" class="btn-laporan">
             Cari
         </button>
 
-        <!-- TOMBOL RESET -->
+        <!-- RESET -->
 
-        <a
-            href="index.php?page=laporan"
-            class="btn-reset"
-        >
+        <a href="index.php?page=laporan" class="btn-reset">
             Reset
         </a>
 
-        <!-- TOMBOL CSV -->
+        <!-- EXCEL -->
 
         <a
             href="index.php?<?= e(http_build_query(array(
                 'page' => 'laporan',
                 'bulan' => $bulan,
-                'tahun' => $tahun,
+                'tahun' => 2026,
                 'cari' => $cari,
-                'unduh' => 'csv'
+                'unduh' => 'xls'
             ))) ?>"
-            class="btn-csv"
+            class="btn-xls"
         >
-            Unduh CSV
+            <i class="fas fa-file-excel"></i>
+            Unduh Excel
         </a>
 
     </form>
 
 </section>
 
-<!-- ======================================
-     TABEL LAPORAN
-====================================== -->
+<!-- TABEL LAPORAN -->
 
 <section class="laporan-table-card">
 
@@ -359,7 +416,6 @@ include __DIR__ . '/../../../assets/component/header.php';
         <table class="tabel-laporan">
 
             <thead>
-
                 <tr>
                     <th>No</th>
                     <th>Nomor Antrean</th>
@@ -367,7 +423,6 @@ include __DIR__ . '/../../../assets/component/header.php';
                     <th>Jenis Layanan</th>
                     <th>Tanggal Daftar</th>
                 </tr>
-
             </thead>
 
             <tbody>
@@ -380,9 +435,7 @@ include __DIR__ . '/../../../assets/component/header.php';
 
                         <tr>
 
-                            <td>
-                                <?= $no++ ?>
-                            </td>
+                            <td><?= $no++ ?></td>
 
                             <td>
                                 <?= !empty($r['Nomor_Antrian'])
@@ -411,11 +464,9 @@ include __DIR__ . '/../../../assets/component/header.php';
                 <?php } else { ?>
 
                     <tr>
-
                         <td colspan="5" class="laporan-kosong">
                             Tidak ada data pendaftaran.
                         </td>
-
                     </tr>
 
                 <?php } ?>
@@ -426,9 +477,7 @@ include __DIR__ . '/../../../assets/component/header.php';
 
     </div>
 
-    <!-- ==================================
-         FOOTER TABEL
-    ================================== -->
+    <!-- FOOTER TABEL -->
 
     <div class="laporan-footer">
 
@@ -444,15 +493,11 @@ include __DIR__ . '/../../../assets/component/header.php';
 
         </div>
 
-        <!-- ==================================
-             PAGINATION
-        ================================== -->
+        <!-- PAGINATION -->
 
         <?php if ($total_halaman > 1) { ?>
 
             <div class="laporan-pagination">
-
-                <!-- SEBELUMNYA -->
 
                 <?php if ($halaman > 1) { ?>
 
@@ -471,12 +516,12 @@ include __DIR__ . '/../../../assets/component/header.php';
 
                 <?php } ?>
 
-                <!-- NOMOR HALAMAN (maksimal 5, bergeser mengikuti halaman aktif) -->
-
                 <?php
-                $awal_hal  = max(1, $halaman - 2);
+
+                $awal_hal = max(1, $halaman - 2);
                 $akhir_hal = min($total_halaman, $awal_hal + 4);
-                $awal_hal  = max(1, $akhir_hal - 4);
+                $awal_hal = max(1, $akhir_hal - 4);
+
                 ?>
 
                 <?php for ($i = $awal_hal; $i <= $akhir_hal; $i++) { ?>
@@ -489,8 +534,6 @@ include __DIR__ . '/../../../assets/component/header.php';
                     </a>
 
                 <?php } ?>
-
-                <!-- SELANJUTNYA -->
 
                 <?php if ($halaman < $total_halaman) { ?>
 
@@ -517,4 +560,8 @@ include __DIR__ . '/../../../assets/component/header.php';
 
 </section>
 
-<?php include __DIR__ . '/../../../assets/component/footer.php'; ?>
+<?php
+
+include __DIR__ . '/../../../assets/component/footer.php';
+
+?>
