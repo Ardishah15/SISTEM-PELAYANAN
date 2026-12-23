@@ -1,31 +1,6 @@
--- phpMyAdmin SQL Dump
--- version 5.2.1
--- https://www.phpmyadmin.net/
---
--- Host: 127.0.0.1
--- Waktu pembuatan: 20 Des 2026 pada 08.18
--- Versi server: 10.4.32-MariaDB
--- Versi PHP: 8.2.12
-
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
-
-
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
-
---
--- Database: `db_ksop_baru`
---
-
--- --------------------------------------------------------
-
---
--- Struktur dari tabel `admin`
---
 
 CREATE TABLE `admin` (
   `id_admin` int(11) NOT NULL,
@@ -38,20 +13,13 @@ CREATE TABLE `admin` (
   `dibuat_pada` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Dumping data untuk tabel `admin`
---
 
 INSERT INTO `admin` (`id_admin`, `nama`, `username`, `password_hash`, `role`, `aktif`, `terakhir_login`, `dibuat_pada`) VALUES
 (1, 'Admin KSOP', 'admin', '$2y$10$soENchF.rm0yUiH8Radym.Twn5LRHLITwYExOfSiobSp3uGHSEFfm', 'super_admin', 1, '2026-12-20 13:57:19', '2026-12-02 20:39:14'),
 (2, 'Petugas Loket 1', 'loket1', '$2y$10$eiLkmnILzYbuuvFPqoUr0OQRNGLsoT6.oApbMpCKHfyoGjO6AvnIG', 'petugas', 1, NULL, '2026-12-02 20:39:14'),
 (3, 'Petugas Loket 2', 'loket2', '$2y$10$vfXTJT6olSqtwQBARDdapuGKcH6m1g1h5J6wHZnPTo9lNXrUwnsH.', 'petugas', 1, NULL, '2026-12-02 20:39:14');
 
--- --------------------------------------------------------
 
---
--- Struktur dari tabel `antrean`
---
 
 CREATE TABLE `antrean` (
   `id_antrean` int(11) NOT NULL,
