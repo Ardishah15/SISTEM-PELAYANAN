@@ -22,15 +22,14 @@ if (isset($_GET['cek'])) {
 
         $nomor = str_pad((string)(int)$angka, 4, '0', STR_PAD_LEFT);
 
-        /* Nomor mulai 0001 lagi tiap hari, jadi hanya cek antrean hari ini
+        /* Nomor urut per bulan, jadi cek antrean hari ini
            (atau hari layanan berikutnya). Nomor dari tanggal yang sudah lewat tidak dihitung. */
         $q = mysqli_prepare($koneksi, "
-            SELECT a.nomor_antrian, a.status_verifikasi, a.keterangan, a.tanggal_antre, l.nama_layanan
-            FROM antrean a
-            JOIN layanan l ON l.id_layanan = a.id_layanan
-            WHERE a.nomor_antrian = ?
-            AND a.tanggal_antre >= CURDATE()
-            ORDER BY a.tanggal_antre ASC, a.id_antrean DESC
+            SELECT *
+            FROM pendaftaran
+            WHERE Nomor_Antrian = ?
+            AND tanggal >= CURDATE()
+            ORDER BY tanggal ASC, id DESC
             LIMIT 1
         ");
         mysqli_stmt_bind_param($q, 's', $nomor);
@@ -42,18 +41,19 @@ if (isset($_GET['cek'])) {
             exit;
         }
 
-        $status_cek = in_array($r['status_verifikasi'], array('menunggu', 'disetujui', 'ditolak'), true)
-            ? $r['status_verifikasi']
-            : 'menunggu';
+        $peta = array(
+            'Menunggu Verifikasi' => 'menunggu',
+            'Disetujui'           => 'disetujui',
+            'Ditolak'             => 'ditolak'
+        );
 
-        $t = strtotime($r['tanggal_antre']);
+        $t = strtotime($r['tanggal']);
 
         echo json_encode(array(
             'ada'        => true,
-            'nomor'      => $r['nomor_antrian'],
-            'layanan'    => $r['nama_layanan'],
-            'status'     => $status_cek,
-            'keterangan' => isset($r['keterangan']) ? $r['keterangan'] : '',
+            'nomor'      => $r['Nomor_Antrian'],
+            'layanan'    => $r['Jenis_Layanan'],
+            'status'     => isset($peta[$r['status']]) ? $peta[$r['status']] : 'menunggu',
             'tanggal'    => date('j', $t) . ' ' . $nama_bulan[(int)date('n', $t)] . ' ' . date('Y', $t)
         ), JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {
@@ -98,15 +98,15 @@ $url_cek = strtok($_SERVER['REQUEST_URI'] ?? '', '?') . '?' . http_build_query($
     <script>
       document.documentElement.classList.add("js");
 
-      /* Layar loading tampil saat pertama dibuka DAN saat halaman di-refresh.
-         Kalau halaman dibuka lagi lewat link/navigasi biasa (bukan refresh)
-         dan sudah pernah tampil di sesi ini, langsung disembunyikan. */
+      /* Layar loading tampil setiap halaman dibuka: pertama kali, klik "Beranda",
+         link biasa, maupun refresh. Hanya tombol Back/Forward browser yang
+         melewatinya. */
       try {
         var navigasi = performance.getEntriesByType("navigation")[0];
-        var refresh = navigasi ? navigasi.type === "reload"
-          : (performance.navigation && performance.navigation.type === 1);
+        var tipe = navigasi ? navigasi.type
+          : (performance.navigation && performance.navigation.type === 2 ? "back_forward" : "navigate");
 
-        if (sessionStorage.getItem("maritimhub-loading") === "1" && !refresh) {
+        if (tipe === "back_forward") {
           document.documentElement.classList.add("lewati-loading");
         }
       } catch (e) {}
