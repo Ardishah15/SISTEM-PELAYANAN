@@ -985,5 +985,69 @@ $bukanHariIni = $hariLayanan !== date('Y-m-d');
 
 <script src="<?= $base ?>assets/js/user.js"></script>
 
+<?php if ($tiket): ?>
+<script>
+/* Simpan tiket sebagai gambar PNG */
+(function () {
+    var btn = document.getElementById('btnSimpan');
+    if (!btn) return;
+
+    btn.addEventListener('click', function () {
+        var tiket = document.getElementById('tiket');
+        var nomorEl = document.querySelector('.nomor');
+        var nomor = (nomorEl && nomorEl.dataset.nomor) || 'antrean';
+
+        if (typeof html2canvas === 'undefined') {
+            alert('Fitur simpan gambar belum siap (cek koneksi internet). Silakan pakai tombol Cetak lalu pilih "Simpan sebagai PDF".');
+            return;
+        }
+
+        var teksAsli = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
+        var animAsli = tiket.style.animation;
+        var clipAsli = tiket.style.clipPath;
+        tiket.style.animation = 'none';
+        tiket.style.clipPath = 'none';
+
+        var siap = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+
+        siap.then(function () {
+            return html2canvas(tiket, {
+                scale: 2,
+                backgroundColor: '#0b2a55',
+                useCORS: true,
+                logging: false
+            });
+        }).then(function (canvas) {
+            var nama = 'tiket-' + nomor + '.png';
+
+            canvas.toBlob(function (blob) {
+                if (!blob) { alert('Gambar gagal dibuat. Coba lagi.'); return; }
+
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = nama;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            }, 'image/png');
+        }).catch(function (err) {
+            console.error(err);
+            alert('Gambar gagal disimpan. Silakan pakai tombol Cetak lalu pilih "Simpan sebagai PDF".');
+        }).then(function () {
+            tiket.style.animation = animAsli;
+            tiket.style.clipPath = clipAsli;
+            btn.disabled = false;
+            btn.innerHTML = teksAsli;
+        });
+    });
+})();
+</script>
+<?php endif; ?>
+
 </body>
 </html>
