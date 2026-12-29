@@ -140,52 +140,161 @@ document.addEventListener('keydown', function (e) {
 //   fields : [ {nama, label, tipe, wajib, pilihan, penuh, readonly, ph} ],
 //   data   : { ...nilai awal... }
 // }
+
 function bukaForm(opsi) {
     var data = opsi.data || {};
-    var html = '<form method="post" action="' + opsi.file + '" id="form-modal" class="mbody">';
+
+    var html = '<form method="post" action="' +
+        opsi.file + '" id="form-modal" class="mbody">';
+
     html += '<input type="hidden" name="aksi" value="simpan">';
-    html += '<input type="hidden" name="id" value="' + (opsi.id || 0) + '">';
+    html += '<input type="hidden" name="id" value="' +
+        (opsi.id || 0) + '">';
+
     html += '<div class="fgrid">';
 
     for (var i = 0; i < opsi.fields.length; i++) {
         var f = opsi.fields[i];
-        var nilai = (data[f.nama] === undefined || data[f.nama] === null) ? '' : data[f.nama];
+        var nilai = data[f.nama] || '';
         var idKolom = 'f_' + f.nama;
 
-        html += '<div class="fld' + (f.penuh ? ' full' : '') + '">';
-        html += '<label for="' + idKolom + '">' + f.label + (f.wajib ? ' <i>*</i>' : '') + '</label>';
+        html += '<div class="fld' +
+            (f.penuh ? ' full' : '') + '">';
+
+        html += '<label for="' + idKolom + '">' +
+            esc(f.label) +
+            (f.wajib ? ' <i>*</i>' : '') +
+            '</label>';
 
         if (f.tipe === 'select') {
-            html += '<select id="' + idKolom + '" name="' + f.nama + '">';
+            html += '<select id="' + idKolom +
+                '" name="' + f.nama + '" required>';
+
             for (var j = 0; j < f.pilihan.length; j++) {
-                var terpilih = (f.pilihan[j] === nilai) ? ' selected' : '';
-                html += '<option' + terpilih + '>' + esc(f.pilihan[j]) + '</option>';
+                var terpilih =
+                    f.pilihan[j] === nilai ? ' selected' : '';
+
+                html += '<option value="' +
+                    esc(f.pilihan[j]) + '"' +
+                    terpilih + '>' +
+                    esc(f.pilihan[j]) +
+                    '</option>';
             }
+
             html += '</select>';
-        } else if (f.tipe === 'textarea') {
-            html += '<textarea id="' + idKolom + '" name="' + f.nama + '" rows="3">' + esc(nilai) + '</textarea>';
+
+        } else if (f.tipe === 'password' && f.mata) {
+            html += '<div class="password-wrap">';
+
+            html += '<input id="' + idKolom +
+                '" name="' + f.nama +
+                '" type="password" value="" placeholder="' +
+                esc(f.ph || '') + '"' +
+                (f.wajib ? ' required' : '') +
+                ' autocomplete="new-password">';
+
+            html += '<button type="button" class="password-toggle" ' +
+                'data-target="' + idKolom +
+                '" aria-label="Lihat kata sandi">' +
+                ikonMataPassword(false) +
+                '</button>';
+
+            html += '</div>';
+
         } else {
-            html += '<input id="' + idKolom + '" name="' + f.nama + '" type="' + (f.tipe || 'text') + '" value="' + esc(nilai) + '" placeholder="' + esc(f.ph || '') + '"';
-            if (f.wajib) {
-                html += ' required';
-            }
-            if (f.readonly) {
-                html += ' readonly';
-            }
-            if (f.tipe === 'password') {
-                html += ' autocomplete="new-password"';
-            }
-            html += '>';
+            html += '<input id="' + idKolom +
+                '" name="' + f.nama +
+                '" type="' + (f.tipe || 'text') +
+                '" value="' + esc(nilai) +
+                '" placeholder="' + esc(f.ph || '') + '"' +
+                (f.wajib ? ' required' : '') +
+                '>';
         }
+
         html += '</div>';
     }
+
     html += '</div></form>';
 
-    var footer = '<button type="button" class="btn ghost" onclick="tutupModal()">Kembali</button>';
-    footer += '<button type="submit" class="btn" form="form-modal">' + (opsi.tombol || 'Simpan') + '</button>';
+    var footer =
+        '<button type="button" class="btn ghost" ' +
+        'onclick="tutupModal()">Kembali</button>';
+
+    footer += '<button type="submit" class="btn" ' +
+        'form="form-modal">' +
+        esc(opsi.tombol || 'Simpan') +
+        '</button>';
 
     bukaModal(opsi.judul, html, footer, false);
+
+    // Tombol mata untuk melihat / menyembunyikan password
+    var modal = document.getElementById('modal');
+
+    modal.querySelectorAll('.password-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(
+                btn.getAttribute('data-target')
+            );
+
+            if (!input) return;
+
+            var terlihat = input.type === 'text';
+            input.type = terlihat ? 'password' : 'text';
+
+            btn.innerHTML = ikonMataPassword(!terlihat);
+            btn.setAttribute(
+                'aria-label',
+                terlihat ? 'Lihat kata sandi' : 'Sembunyikan kata sandi'
+            );
+        });
+    });
+
+    // Validasi konfirmasi password
+    var form = document.getElementById('form-modal');
+
+    form.addEventListener('submit', function (e) {
+        var password = form.querySelector('[name="password"]');
+        var konfirmasi = form.querySelector(
+            '[name="konfirmasi_password"]'
+        );
+
+        if (konfirmasi && password.value !== konfirmasi.value) {
+            e.preventDefault();
+            alert('Konfirmasi kata sandi tidak sama!');
+            konfirmasi.focus();
+            return;
+        }
+
+        if (password && password.value !== '' &&
+            password.value.length < 6) {
+            e.preventDefault();
+            alert('Kata sandi minimal 6 karakter!');
+            password.focus();
+        }
+    });
 }
+
+// Ikon mata
+function ikonMataPassword(terlihat) {
+    if (terlihat) {
+        return '<svg class="ic" viewBox="0 0 24 24" fill="none" ' +
+            'stroke="currentColor" stroke-width="2">' +
+            '<path d="M3 3l18 18"/>' +
+            '<path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>' +
+            '<path d="M9.9 5.2A11 11 0 0 1 12 5c6.4 0 10 7 10 7' +
+            'a15 15 0 0 1-3 3.7"/>' +
+            '<path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7' +
+            'c1 0 2-.2 2.9-.5"/>' +
+            '</svg>';
+    }
+
+    return '<svg class="ic" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2">' +
+        '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>' +
+        '<circle cx="12" cy="12" r="3"/>' +
+        '</svg>';
+}
+
 
 
 // ---------- 5. Popup LIHAT detail ----------
@@ -221,7 +330,7 @@ function konfirmasiHapus(file, id, nama) {
     html += '<p class="confirm">Anda akan menghapus <b>' + esc(nama) + '</b>. Tindakan ini tidak bisa dibatalkan.</p>';
     html += '</form>';
 
-    var footer = '<button type="button" class="btn ghost" onclick="tutupModal()">Kembali/button>';
+    var footer = '<button type="button" class="btn ghost" onclick="tutupModal()">Kembali</button>';
     footer += '<button type="submit" class="btn danger" form="form-hapus">' + IKON_HAPUS + 'Ya, Hapus</button>';
     bukaModal('Hapus data?', html, footer, false);
 }

@@ -1,21 +1,59 @@
+
 // ==========================================================
-// File: js/admin.js
-// Fungsi: JavaScript khusus halaman Kelola Admin.
-// Berisi popup TAMBAH, UBAH, dan LIHAT.
+// File: assets/js/admin.js
+// Kelola Admin: Tambah, Ubah, dan Lihat
 // ==========================================================
 
-// Isian form. Untuk admin yang sudah ada, kolom kata sandi boleh dikosongkan.
 function isianAdmin(adminBaru) {
-    return [
-        { nama: 'nama',     label: 'Nama Lengkap', wajib: true },
-        { nama: 'username', label: 'Username',     wajib: true, ph: 'huruf kecil tanpa spasi' },
-        { nama: 'email',    label: 'Email',        tipe: 'email' },
-         { nama: 'password', label: 'Kata Sandi',   tipe: 'password', wajib: adminBaru, ph: adminBaru ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah' },
-        
+    var fields = [
+        { nama: 'nama', label: 'Nama Lengkap', wajib: true },
+        {
+            nama: 'username',
+            label: 'Username',
+            wajib: true,
+            ph: 'Huruf kecil tanpa spasi'
+        },
+        {
+            nama: 'password',
+            label: 'Kata Sandi',
+            tipe: 'password',
+            wajib: adminBaru,
+            ph: adminBaru ? 'Minimal 6 karakter' : 'Kosongkan jika tidak diubah',
+            mata: true
+        }
     ];
+
+    if (adminBaru) {
+        fields.push({
+            nama: 'konfirmasi_password',
+            label: 'Konfirmasi Kata Sandi',
+            tipe: 'password',
+            wajib: true,
+            ph: 'Masukkan ulang kata sandi',
+            mata: true
+        });
+    }
+
+    fields.push({
+        nama: 'peran',
+        label: 'Peran',
+        tipe: 'select',
+        pilihan: ['Super Admin', 'Operator'],
+        wajib: true
+    });
+
+    fields.push({
+        nama: 'status',
+        label: 'Status Akun',
+        tipe: 'select',
+        pilihan: ['Aktif', 'Nonaktif'],
+        wajib: true
+    });
+
+    return fields;
 }
 
-// Popup TAMBAH
+// POPUP TAMBAH
 function tambahAdmin() {
     bukaForm({
         judul: 'Tambah Admin',
@@ -23,11 +61,15 @@ function tambahAdmin() {
         id: 0,
         tombol: 'Simpan',
         fields: isianAdmin(true),
-        data: { peran: 'Operator', status: 'Aktif' }
+        data: {
+            peran: 'Operator',
+            status: 'Aktif'
+        },
+        validasiPassword: true
     });
 }
 
-// Popup UBAH. Kalau yang diubah akun sendiri, judulnya "Profil Saya".
+// POPUP UBAH
 function ubahAdmin(tombol) {
     var d = JSON.parse(tombol.dataset.json);
     var akunSendiri = tombol.dataset.akunSendiri === '1';
@@ -38,29 +80,31 @@ function ubahAdmin(tombol) {
         id: d.id,
         tombol: 'Simpan Perubahan',
         fields: isianAdmin(false),
-        data: d
+        data: d,
+        validasiPassword: false
     });
 }
 
-// Popup LIHAT (kata sandi tidak ditampilkan)
+// POPUP LIHAT
 function lihatAdmin(tombol) {
     var d = JSON.parse(tombol.dataset.json);
 
     bukaLihat('Detail Admin', [
         ['Nama Lengkap', d.nama],
-        ['Username',     d.username],
-        ['Email',        d.email],
-        ['Peran',        d.peran],
-        ['Status Akun',  pill(d.status), true]
+        ['Username', d.username],
+        ['Peran', d.peran],
+        ['Status Akun', pill(d.status), true]
     ], function () {
         ubahAdmin(tombol);
     });
 }
 
-// Menu "Profil Saya" di pojok kanan atas membuka halaman ini dengan ?profil=1
-// Kalau ada, langsung buka popup ubah untuk akun sendiri.
+// Profil Saya
 if (window.location.search.indexOf('profil=1') !== -1) {
-    var tombolSendiri = document.querySelector('[data-akun-sendiri="1"]');
+    var tombolSendiri = document.querySelector(
+        '[data-akun-sendiri="1"]'
+    );
+
     if (tombolSendiri) {
         ubahAdmin(tombolSendiri);
     }
